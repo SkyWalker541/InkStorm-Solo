@@ -85,18 +85,6 @@ const char* extraMetricName(uint8_t m) {
   }
 }
 
-const char* weatherPowerActionName(uint8_t action) {
-  switch (action) {
-    case WX_POWER_CROSSINK:
-      return "CrossInk";
-    case WX_POWER_NONE:
-      return "Nothing";
-    case WX_POWER_REFRESH:
-    default:
-      return "Refresh";
-  }
-}
-
 static const char* kShortMonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
 static const char* kFullMonths[] = {"January", "February", "March",     "April",   "May",      "June",
@@ -347,11 +335,6 @@ void settingsLoad() {
   g_settings.orientation = prefs.getUChar("orient", WX_ORIENTATION_PORTRAIT);
   if (g_settings.orientation >= WX_ORIENTATION_COUNT) g_settings.orientation = WX_ORIENTATION_PORTRAIT;
 
-  g_settings.powerTapAction = prefs.getUChar("pwrTap", WX_POWER_REFRESH);
-  if (g_settings.powerTapAction >= WX_POWER_COUNT) g_settings.powerTapAction = WX_POWER_REFRESH;
-  g_settings.powerHoldAction = prefs.getUChar("pwrHold", WX_POWER_NONE);
-  if (g_settings.powerHoldAction >= WX_POWER_COUNT) g_settings.powerHoldAction = WX_POWER_NONE;
-
   prefs.getBytes("lastFetch", s_lastFetch, sizeof(s_lastFetch));
 
   prefs.end();
@@ -401,9 +384,6 @@ void settingsSave() {
 
   prefs.putUChar("font", g_settings.fontFamily);
   prefs.putUChar("orient", g_settings.orientation);
-
-  prefs.putUChar("pwrTap", g_settings.powerTapAction);
-  prefs.putUChar("pwrHold", g_settings.powerHoldAction);
 
   prefs.putBytes("lastFetch", s_lastFetch, sizeof(s_lastFetch));
 

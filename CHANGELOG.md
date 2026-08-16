@@ -5,23 +5,25 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [v1.0.0] - 2026-08-11
+## [v1.0.0] - 2026-08-16
 
-Initial release.
+Initial release of the standalone firmware.
 
-CrossInk v1.5.0 / InkStorm v1.0.0 Dual Boot — a single universal firmware that
-installs to both the CrossInk (reader) and InkStorm (weather) partitions of one
-device, with partition-switching boot.
+InkStorm Solo — the InkStorm weather app as the only firmware on the device.
+Derived from the InkStorm dual-boot v1.0.0 weather partition (built on
+CrossInk v1.5.0), with the dual-boot machinery removed.
 
-- **Dual boot** — CrossInk (reader, default) on `app0`; InkStorm (weather) on `app1`.
+- **Solo weather firmware** — boots straight into the weather app; no reader,
+  bookshelf, or settings menu in the image.
 - **Weather app** — current conditions, a 5-day forecast strip, air quality,
-  and per-block refresh intervals, powered by Open-Meteo.
-- **Partition switching** — the InkStorm home menu can launch CrossInk, and the
-  reader home menu can launch the weather app; sleep always returns to CrossInk.
-- **No sleep in weather** — deep sleep is fully disabled on the weather partition;
-  the power button is a configurable control (short tap and long press can each
-  refresh the weather, launch CrossInk, or do nothing).
-- **New InkStorm logo** and per-partition boot splash.
+  and per-block refresh intervals, powered by Open-Meteo (no API key, enter a
+  city or ZIP code).
+- **Always on** — the device stays awake indefinitely; there is no inactivity
+  auto-sleep.
+- **CrossInk-style sleep** — a long press of the power button puts the device
+  to sleep (the e-ink panel keeps the last weather frame); press and hold to
+  wake. The power-button tap/hold option rows were removed from weather
+  settings, and the "Launch CrossInk" menu item is gone.
 - **Universal firmware** — one binary auto-detects Xteink X3/X4 at boot.
 
 Upstream: built on CrossInk v1.5.0 (by uxjulia) and CrossPoint Reader (by

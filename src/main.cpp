@@ -511,13 +511,6 @@ bool startGlobalSyncProgress(const bool networkBootReady = false) {
 CrossPointSettings::SHORT_PWRBTN getPowerButtonAction() {
   static bool longPowerButtonHandled = false;
 
-  // On the InkStorm (weather) partition the power button is handled entirely
-  // by the weather activity: a single tap refreshes the forecast and a long
-  // press is ignored (sleep is disabled). Never consume the button edge here.
-  if (isRunningInkStorm()) {
-    return CrossPointSettings::SHORT_PWRBTN::IGNORE;
-  }
-
   if (activityManager.readerPowerButtonOpensSettings()) {
     if (mappedInputManager.wasReleased(MappedInputManager::Button::Power)) {
       longPowerButtonHandled = false;
@@ -615,7 +608,6 @@ bool handleGlobalPowerButtonAction(const CrossPointSettings::SHORT_PWRBTN action
 }
 
 namespace {
-constexpr uint16_t POST_SLEEP_SCREEN_SETTLE_MS = 500;
 constexpr uint8_t TILT_SLEEP_MAX_ATTEMPTS = 3;
 constexpr uint16_t TILT_SLEEP_RETRY_DELAY_MS = 10;
 
@@ -664,13 +656,6 @@ bool handleX4ProFrontlightDoubleClick() {
 }  // namespace
 
 constexpr char SLEEP_FRAME_FILE[] = "/.crosspoint/sleep_frame.bin";
-
-static void saveSleepFrameBuffer() {
-  HalFile file;
-  if (!Storage.openFileForWrite("SLP", SLEEP_FRAME_FILE, file)) return;
-  file.write(renderer.getFrameBuffer(), renderer.getBufferSize());
-  file.close();
-}
 
 static bool loadSleepFrameBuffer() {
   HalFile file;
@@ -722,62 +707,21 @@ void mirrorWakeShortPressToNvs() {
 #endif
 }
 
-// Enter deep sleep mode
+// Enter deep sleep mode. The solo weather firmware stays awake indefinitely —
+// sleep only ever happens on an explicit user request (the power button's
+// long-press action). There is no sleep-screen activity; the e-ink panel keeps
+// showing the last weather frame while the device sleeps.
 void enterDeepSleep(bool fromTimeout) {
-  // Sleep is 100% disabled on the InkStorm (weather) partition. The power
-  // button acts as a manual weather refresh instead, so never enter deep
-  // sleep here regardless of which path requested it.
-  if (isRunningInkStorm()) {
-    LOG_INF("MAIN", "Sleep disabled on InkStorm partition; skipping deep sleep");
-    return;
-  }
-#ifndef INKSTORM_LEAN
+  (void)fromTimeout;
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
-  APP_STATE.lastSleepFromReader = activityManager.isReaderActivity();
-
-  const bool isQuickResumeSleep =
-      SETTINGS.sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::QUICK_RESUME ||
-      (fromTimeout &&
-       SETTINGS.quickResumeSleepScreen == CrossPointSettings::QUICK_RESUME_SLEEP_SCREEN::QUICK_RESUME_AFTER_TIMEOUT);
-  APP_STATE.showBootScreen = !isQuickResumeSleep;
+  RenderLock lock;                  // Stop the render task before touching the panel
 
   APP_STATE.saveToFile();
-
-  // Commit to sleeping before goToSleep() runs the outgoing activity's onExit():
-  // a WiFi activity would otherwise silentRestart() here and reboot instead.
-  deepSleepInProgress = true;
-  activityManager.goToSleep(fromTimeout);
-
-  if (isQuickResumeSleep) {
-    saveSleepFrameBuffer();
-  } else {
-    delay(POST_SLEEP_SCREEN_SETTLE_MS);
-  }
-
-  if (halClock.isAvailable() && SETTINGS.autoBackupStats != 0) {
-    ReadingStatsDateTime now;
-    if (getCurrentLocalReadingStatsDateTime(now) && !backupGlobalStats(false)) {
-      LOG_ERR("MAIN", "Automatic reading-stats backup failed before deep sleep");
-    }
-  }
-
   putTiltSensorToSleepForDeepSleep();
   display.deepSleep();
   mirrorWakeShortPressToNvs();  // next boot's wake-hold check reads this pre-SD
   LOG_DBG("MAIN", "Entering deep sleep");
-
-  // If InkStorm is sleeping, ensure the next wake boots back into CrossInk.
-  if (isRunningInkStorm()) {
-    const esp_partition_t* target =
-        esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_OTA_0, nullptr);
-    if (target) {
-      esp_ota_set_boot_partition(target);
-      LOG_INF("MAIN", "InkStorm sleep: switched boot partition to CrossInk (app0)");
-    }
-  }
-
   powerManager.startDeepSleep(gpio);
-#endif
 }
 
 void setupDisplayAndFonts(const bool seamless = false, const bool loadReaderResources = true) {
@@ -965,9 +909,7 @@ void setup() {
                                                         : CrossPointSettings::POWER_BUTTON_WAKE_LONG_MS;
       LOG_INF("BOOT", "Power-button wake: verifying duration required=%u shortAllowed=%d", requiredDuration,
               shortPressWakes);
-      if (!gpio.verifyPowerButtonWakeup(requiredDuration, shortPressWakes) && !isRunningInkStorm()) {
-        // On the InkStorm partition sleep is disabled entirely, so never send
-        // the device back to deep sleep — proceed to boot instead.
+      if (!gpio.verifyPowerButtonWakeup(requiredDuration, shortPressWakes)) {
         powerManager.startDeepSleep(gpio);
       }
       break;
@@ -1277,16 +1219,10 @@ void loop() {
     return;
   }
 
-  const unsigned long sleepTimeoutMs = SETTINGS.getSleepTimeoutMs();
-  if (sleepTimeoutMs > 0 && millis() - lastActivityTime >= sleepTimeoutMs) {
-    LOG_DBG("SLP", "Auto-sleep triggered after %lu ms of inactivity", sleepTimeoutMs);
-    enterDeepSleep(true);
-    // This should never be hit as `enterDeepSleep` calls esp_deep_sleep_start
-    // In the simulator, deep sleep is a no-op and returns — reset the timer so
-    // the main loop does not immediately re-trigger auto-sleep.
-    lastActivityTime = millis();
-    return;
-  }
+  // The solo weather firmware stays awake indefinitely: there is no
+  // inactivity auto-sleep. Sleep happens only when the user explicitly
+  // requests it via the power button (long press, the CrossInk-style
+  // longPwrBtn default).
 
   // Do not feed the wake gesture into getPowerButtonAction(). In particular,
   // the release edge can otherwise run the configured short/long Power action

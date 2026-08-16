@@ -20,7 +20,6 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "images/Logo120.h"
-#include "util/BootPartition.h"
 #include "weather/WeatherApi.h"
 #include "weather/WeatherIcons.h"
 #include "weather/WeatherRenderUtils.h"
@@ -503,10 +502,7 @@ void WeatherActivity::dispatchMenuAction(int index) {
     case 1:  // Weather settings
       openSettings();
       break;
-    case 2:  // Launch CrossInk
-      launchCrossInk();
-      break;
-    case 3:  // About
+    case 2:  // About
       state = State::ABOUT;
       requestUpdate();
       break;
@@ -529,12 +525,6 @@ void WeatherActivity::triggerManualRefresh() {
   } else {
     launchWifiSelection();
   }
-}
-
-void WeatherActivity::launchCrossInk() {
-  GUI.drawPopup(renderer, tr(STR_WEATHER_SWITCHING_CROSSINK));
-  delay(200);  // let the popup register before the reboot
-  bootToCrossInk();
 }
 
 void WeatherActivity::loop() {
@@ -563,53 +553,6 @@ void WeatherActivity::loop() {
     return;
   }
 
-  // The power button is this partition's manual refresh control (sleep is
-  // disabled here). Both the short tap and the long press can be assigned an
-  // action in settings (refresh, boot to CrossInk, or nothing). While the menu
-  // is open the button is intentionally ignored.
-  //
-  // The long press fires WHILE the button is still held, as soon as the hold
-  // threshold is crossed, so the resulting popup (e.g. "Switching to
-  // CrossInk...") appears before the user lets go. The short tap fires on
-  // release.
-  if (mappedInput.wasPressed(MappedInputManager::Button::Power)) {
-    powerHoldFired = false;
-  }
-  if (mappedInput.isPressed(MappedInputManager::Button::Power)) {
-    if (!powerHoldFired && mappedInput.getHeldTime() >= CrossPointSettings::POWER_BUTTON_LONG_PRESS_MS) {
-      powerHoldFired = true;
-      if (state == State::SHOWING || state == State::FETCH_FAILED) {
-        switch (g_settings.powerHoldAction) {
-          case WX_POWER_REFRESH:
-            triggerManualRefresh();
-            break;
-          case WX_POWER_CROSSINK:
-            launchCrossInk();
-            break;
-          default:
-            break;
-        }
-      }
-    }
-  }
-  if (mappedInput.wasReleased(MappedInputManager::Button::Power)) {
-    const bool holdAlreadyFired = powerHoldFired;
-    powerHoldFired = false;
-    if (!holdAlreadyFired && (state == State::SHOWING || state == State::FETCH_FAILED)) {
-      switch (g_settings.powerTapAction) {
-        case WX_POWER_REFRESH:
-          triggerManualRefresh();
-          break;
-        case WX_POWER_CROSSINK:
-          launchCrossInk();
-          break;
-        default:
-          break;
-      }
-    }
-    return;
-  }
-
   if (state == State::MENU) {
     if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       state = State::SHOWING;
@@ -617,11 +560,11 @@ void WeatherActivity::loop() {
       return;
     }
     buttonNavigator.onPrevious([this] {
-      menuSelection = menuSelection > 0 ? menuSelection - 1 : 3;
+      menuSelection = menuSelection > 0 ? menuSelection - 1 : 2;
       requestUpdate();
     });
     buttonNavigator.onNext([this] {
-      menuSelection = menuSelection < 3 ? menuSelection + 1 : 0;
+      menuSelection = menuSelection < 2 ? menuSelection + 1 : 0;
       requestUpdate();
     });
     if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
@@ -650,10 +593,10 @@ void WeatherActivity::loop() {
 
   // SHOWING
   // Back/X never exits the weather app: there is no activity beneath the
-  // weather root (this partition does not run the reader). X only cancels
+  // weather root (the solo firmware does not run the reader). X only cancels
   // in-flight work (handled in doFetch/shouldCancel and the wifi picker). On
   // the idle home screen the back button is the refresh hint: it performs the
-  // same manual refresh as the power-button tap and the menu's "Update now".
+  // same manual refresh as the menu's "Update now".
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     triggerManualRefresh();
     return;
@@ -1026,11 +969,6 @@ void WeatherActivity::renderScene() {
       renderer.drawCenteredText(UI_10_FONT_ID, textY, "Version 1.0.0");
       textY += 32;
       renderer.drawCenteredText(UI_10_FONT_ID, textY, "By SkyWalker541");
-      textY += 30;
-      char powerInfo[64];
-      snprintf(powerInfo, sizeof(powerInfo), "Power tap=%s hold=%s", weatherPowerActionName(g_settings.powerTapAction),
-               weatherPowerActionName(g_settings.powerHoldAction));
-      renderer.drawCenteredText(UI_10_FONT_ID, textY, powerInfo);
       renderer.setOrientation(savedOrientation);
       break;
     }
@@ -1042,13 +980,11 @@ void WeatherActivity::renderScene() {
             return tr(STR_WEATHER_UPDATE);
           case 1:
             return tr(STR_WEATHER_SETTINGS);
-          case 2:
-            return "Launch CrossInk";
           default:
             return tr(STR_ABOUT);
         }
       };
-      GUI.drawList(renderer, listRect, 4, menuSelection, rowTitle);
+      GUI.drawList(renderer, listRect, 3, menuSelection, rowTitle);
       break;
     }
     case State::SHOWING:

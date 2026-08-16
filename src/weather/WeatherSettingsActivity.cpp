@@ -25,7 +25,7 @@
 // ---------------------------------------------------------------------------
 
 static constexpr int kBlockRows = 10;  // TEMP..FC (EXTRA handled by the combined row below; CLOCK by header)
-static constexpr int kListHeader = 8;  // Location, Units, Wind, Time, Date, Font, Power tap, Power hold
+static constexpr int kListHeader = 6;  // Location, Units, Wind, Time, Date, Font
 static const BlockId kBlockIds[kBlockRows] = {BLK_TEMP, BLK_FEELS, BLK_COND, BLK_HUM, BLK_WIND,
                                               BLK_UV,   BLK_AQI,   BLK_PRES, BLK_SUN, BLK_FC};
 
@@ -280,28 +280,6 @@ void WeatherSettingsActivity::dispatchListAction(int index) {
     requestUpdate();
     return;
   }
-  if (index == 6) {  // Power button: short tap
-    std::vector<std::string> options;
-    for (uint8_t a = 0; a < WX_POWER_COUNT; a++) options.push_back(weatherPowerActionName(a));
-    optionPopup.show(StrId::STR_WEATHER_POWER_TAP, options, g_settings.powerTapAction, [this](int i) {
-      g_settings.powerTapAction = static_cast<uint8_t>(i);
-      settingsSave();
-      requestUpdate();
-    });
-    requestUpdate();
-    return;
-  }
-  if (index == 7) {  // Power button: long press
-    std::vector<std::string> options;
-    for (uint8_t a = 0; a < WX_POWER_COUNT; a++) options.push_back(weatherPowerActionName(a));
-    optionPopup.show(StrId::STR_WEATHER_POWER_HOLD, options, g_settings.powerHoldAction, [this](int i) {
-      g_settings.powerHoldAction = static_cast<uint8_t>(i);
-      settingsSave();
-      requestUpdate();
-    });
-    requestUpdate();
-    return;
-  }
 
   if (index == kListHeader + kBlockRows) {  // Extra data (metric + refresh interval)
     std::vector<WeatherMultiPopup::Group> groups;
@@ -495,10 +473,6 @@ void WeatherSettingsActivity::render(RenderLock&&) {
                 return tr(STR_WEATHER_DATE);
               case 5:
                 return tr(STR_WEATHER_FONT);
-              case 6:
-                return tr(STR_WEATHER_POWER_TAP);
-              case 7:
-                return tr(STR_WEATHER_POWER_HOLD);
               case kListHeader + kBlockRows:
                 return tr(STR_WEATHER_EXTRA_DATA);
               default:
@@ -523,10 +497,6 @@ void WeatherSettingsActivity::render(RenderLock&&) {
                 return g_settings.showDate ? dateFormatLabel(g_settings.dateFormat) : tr(STR_WEATHER_OFF);
               case 5:
                 return weatherFontName(g_settings.fontFamily);
-              case 6:
-                return weatherPowerActionName(g_settings.powerTapAction);
-              case 7:
-                return weatherPowerActionName(g_settings.powerHoldAction);
               case kListHeader + kBlockRows:
                 if (!g_settings.showExtra) return tr(STR_WEATHER_OFF);
                 if (!extraMetricAvailableForProvider(g_settings.extData)) return tr(STR_WEATHER_UNAVAILABLE);

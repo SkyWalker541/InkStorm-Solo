@@ -40,9 +40,6 @@ class WeatherActivity final : public Activity {
   // are throttled (30 s apart) so a stubbornly missing framebuffer cannot spin
   // the radio into a reconnect storm.
   unsigned long lastRadioCycleMs = 0;
-  // True once a long press of the power button has already fired its action
-  // while the button is still held, so the release edge does not re-trigger it.
-  bool powerHoldFired = false;
 
   // Auto-refresh while the weather screen stays open: set when a fetch cannot
   // run (WiFi offline); cleared when a connection is (re)established.
@@ -71,14 +68,9 @@ class WeatherActivity final : public Activity {
   bool reallocFramebufferWithRecovery(bool allowRadioCycle = true);
   void openSettings();
   void dispatchMenuAction(int index);
-  // Manual refresh (power-button tap, the refresh hint button, or menu
-  // "Update now"): refetch all shown blocks, launching the WiFi picker first
-  // when the radio is down.
+  // Manual refresh (the refresh hint button or menu "Update now"): refetch
+  // all shown blocks, launching the WiFi picker first when the radio is down.
   void triggerManualRefresh();
-  // Shows a "Switching to CrossInk..." popup, then sets the app0 boot
-  // partition and restarts. The popup stays on the e-ink while the device
-  // reboots, so users get feedback during the boot delay.
-  void launchCrossInk();
 
   void renderContent();
   // Draws the whole frame (header, body for the current state, button hints)

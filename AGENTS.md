@@ -1,4 +1,4 @@
-# CrossInk — Shared Agent Guide
+# InkStorm Solo — Shared Agent Guide
 
 This is the canonical repo instruction file.
 `CLAUDE.md` should point here so Codex and Claude read the same guidance.

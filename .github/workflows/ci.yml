@@ -68,14 +68,6 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        # The two release artifacts: universal (CrossInk reader, app0) and
-        # inkstorm (weather app, app1). The upstream 'default' and 'sticky'
-        # configs include the full font set and overflow the 6.5 MB app
-        # partition, so they cannot be built here.
-        environment: [universal, inkstorm]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -95,38 +87,28 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.platformio
-          key: ${{ runner.os }}-platformio-${{ matrix.environment }}-${{ hashFiles('platformio.ini', 'platformio.local.example.ini') }}
+          key: ${{ runner.os }}-platformio-inkstorm-${{ hashFiles('platformio.ini', 'platformio.local.example.ini') }}
           restore-keys: |
-            ${{ runner.os }}-platformio-${{ matrix.environment }}-
+            ${{ runner.os }}-platformio-inkstorm-
             ${{ runner.os }}-platformio-
 
       - name: Install PlatformIO Core
         run: uv pip install --system -U https://github.com/pioarduino/platformio-core/archive/refs/tags/v6.1.19.zip
 
-      - name: Build ${{ matrix.environment }} firmware
+      - name: Build inkstorm firmware
         run: |
           set -euo pipefail
-          pio run -e ${{ matrix.environment }} | tee pio-${{ matrix.environment }}.log
+          pio run -e inkstorm | tee pio-inkstorm.log
 
       - name: Extract firmware stats
         run: |
           set -euo pipefail
           {
-            echo "## ${{ matrix.environment }} firmware build stats"
-            grep -E "RAM:\s|Flash:\s" pio-${{ matrix.environment }}.log | while read -r line; do echo "- ${line}"; done
+            echo "## inkstorm firmware build stats"
+            grep -E "RAM:\s|Flash:\s" pio-inkstorm.log | while read -r line; do echo "- ${line}"; done
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload CrossInk firmware artifact
-        if: matrix.environment == 'universal'
-        uses: actions/upload-artifact@v7
-        with:
-          name: firmware-x3-x4
-          path: |
-            .pio/build/universal/firmware-universal.bin
-          if-no-files-found: error
-
       - name: Upload InkStorm firmware artifact
-        if: matrix.environment == 'inkstorm'
         uses: actions/upload-artifact@v7
         with:
           name: firmware-inkstorm

@@ -59,18 +59,6 @@ enum WeatherFontFamily : uint8_t {
 // Weather screen orientation (independent of the global reader orientation).
 enum WeatherOrientation : uint8_t { WX_ORIENTATION_PORTRAIT = 0, WX_ORIENTATION_LANDSCAPE = 1, WX_ORIENTATION_COUNT };
 
-// What the hardware power button does on this partition (sleep is disabled,
-// so the button is a free control). A short tap and a long press can each be
-// assigned an action independently.
-enum WeatherPowerAction : uint8_t {
-  WX_POWER_REFRESH = 0,   // manual weather refresh
-  WX_POWER_CROSSINK = 1,  // boot into CrossInk (the reader partition)
-  WX_POWER_NONE = 2,      // do nothing
-  WX_POWER_COUNT
-};
-
-const char* weatherPowerActionName(uint8_t action);
-
 struct WxSettings {
   bool useCelsius = true;
   bool use24h = true;
@@ -124,11 +112,6 @@ struct WxSettings {
 
   // Screen orientation: WX_ORIENTATION_PORTRAIT or WX_ORIENTATION_LANDSCAPE.
   uint8_t orientation = WX_ORIENTATION_PORTRAIT;
-
-  // Power-button behavior (see WeatherPowerAction): a short tap and a long
-  // press are assigned independently.
-  uint8_t powerTapAction = WX_POWER_REFRESH;
-  uint8_t powerHoldAction = WX_POWER_NONE;
 };
 
 extern WxSettings g_settings;
